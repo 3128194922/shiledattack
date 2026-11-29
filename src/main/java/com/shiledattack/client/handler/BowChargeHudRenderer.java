@@ -52,24 +52,15 @@ public final class BowChargeHudRenderer {
         ItemStack stack = player.getUseItem();
         ResourceLocation itemId = BuiltInRegistries.ITEM.getKey(stack.getItem());
         boolean configured = BowChargeProfiles.isConfigured(stack, true);
-        boolean longUseWeapon = isLongUseWeapon(stack);
-        if (!configured && !longUseWeapon) {
+        if (!configured) {
             if (stack.getUseAnimation() == UseAnim.BOW && LOGGED_MISSING.add(itemId)) {
                 LOGGER.warn("[shiledattack] Bow HUD has no profile for {}", itemId);
             }
             return;
         }
 
-        float ratio;
-        if (configured) {
-            ratio = BowChargeProfiles.progress(stack, player.getTicksUsingItem(), true);
-        } else {
-            // 长按右键的特殊武器没有 bow_profiles：用物品自身的使用时长作为满蓄力阈值。
-            int fullTicks = Math.max(1, Math.min(1200, stack.getUseDuration()));
-            ratio = Math.max(0.0F, Math.min(1.0F,
-                    (float) player.getTicksUsingItem() / (float) fullTicks));
-        }
-        if (configured && LOGGED_ACTIVE.add(itemId)) {
+        float ratio = BowChargeProfiles.progress(stack, player.getTicksUsingItem(), true);
+        if (LOGGED_ACTIVE.add(itemId)) {
             LOGGER.info("[shiledattack] Bow HUD active for {} (full={})",
                     itemId, BowChargeProfiles.fullDrawTicks(stack, true));
         }
@@ -86,23 +77,4 @@ public final class BowChargeHudRenderer {
         RenderSystem.disableBlend();
     }
 
-    /**
-     * 长按右键、且自身带攻击力的武器也显示同一套拉弓指示器。
-     *
-     * <p>排除食物、药水、盾牌、望远镜等与“蓄力攻击”无关的使用动作；
-     * 弓/弩/长枪以及模组自定义的 BOW/SPEAR 动作都会显示。</p>
-     */
-    private static boolean isLongUseWeapon(ItemStack stack) {
-        if (stack == null || stack.isEmpty() || stack.getUseDuration() <= 1) {
-            return false;
-        }
-        if (!com.shiledattack.combat.WeaponEligibility.isWeapon(stack)) {
-            return false;
-        }
-        UseAnim animation = stack.getUseAnimation();
-        return animation != UseAnim.EAT
-                && animation != UseAnim.DRINK
-                && animation != UseAnim.BLOCK
-                && animation != UseAnim.SPYGLASS;
-    }
 }
