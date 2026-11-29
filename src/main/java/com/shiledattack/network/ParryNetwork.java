@@ -11,8 +11,8 @@ import net.minecraftforge.network.PacketDistributor;
 import net.minecraftforge.network.simple.SimpleChannel;
 
 public class ParryNetwork {
-    /** 新增双持副手挥击包后提升协议版本，避免旧客户端静默丢包。 */
-    private static final String VERSION = "2";
+    /** 新增弓蓄力配置同步包后提升协议版本，避免旧客户端静默丢包。 */
+    private static final String VERSION = "3";
 
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             ResourceLocation.fromNamespaceAndPath(ShiledAttackMod.MODID, "parry"),
@@ -47,6 +47,10 @@ public class ParryNetwork {
                 OffhandSwingMessage::encode,
                 OffhandSwingMessage::new,
                 OffhandSwingMessage::handle);
+        CHANNEL.registerMessage(7, BowProfileSyncMessage.class,
+                BowProfileSyncMessage::encode,
+                BowProfileSyncMessage::new,
+                BowProfileSyncMessage::handle);
     }
 
     public static void sendCooldown(ServerPlayer player, int remainingTicks) {
@@ -75,6 +79,13 @@ public class ParryNetwork {
         CHANNEL.send(PacketDistributor.PLAYER.with(() -> player),
                 new ChargeProfileSyncMessage(
                         com.shiledattack.combat.ChargeProfiles.exportConfigured()));
+    }
+
+    /** 把服务端解析出的弓箭满蓄力阈值推送给单个玩家。 */
+    public static void sendBowProfiles(ServerPlayer player) {
+        CHANNEL.send(PacketDistributor.PLAYER.with(() -> player),
+                new BowProfileSyncMessage(
+                        com.shiledattack.combat.BowChargeProfiles.exportConfigured()));
     }
 
     @Mod.EventBusSubscriber(modid = ShiledAttackMod.MODID, bus = Mod.EventBusSubscriber.Bus.MOD)

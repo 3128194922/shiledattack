@@ -170,7 +170,8 @@ public final class ChargeInputHandler {
                 && hit.getEntity() instanceof LivingEntity) {
             return hit.getEntity().getId();
         }
-        if (Config.coneAttackEnabled) {
+        if (Config.coneAttackEnabled
+                && com.shiledattack.combat.WeaponEligibility.isHoldingWeapon(player)) {
             ReachProfile reach = Config.coneProfile(player);
             if (!reach.isNone()) {
                 LivingEntity cone = ConeTargets.nearest(player.level(), player, reach);

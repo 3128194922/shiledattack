@@ -74,6 +74,13 @@ public final class ConeGauge {
         return new Geometry(halfSpan, inner, crosshairReach, length);
     }
 
+    /** 没有锥形范围时使用的固定跨度几何。 */
+    public static Geometry fixedGeometry(int halfSpan, int crosshairReach) {
+        int inner = Math.max(0, halfSpan - BAR_INSET);
+        int length = Math.max(0, inner - crosshairReach);
+        return new Geometry(halfSpan, inner, crosshairReach, length);
+    }
+
     /**
      * 进度条某一列的 alpha。
      *

@@ -1,0 +1,5 @@
+{
+  "_comment": "Cataclysm Cursed_bow.getMaxLoadTime returns 20",
+  "_source": "https://github.com/lender544/new1.20.1",
+  "full_draw_ticks": 20
+}

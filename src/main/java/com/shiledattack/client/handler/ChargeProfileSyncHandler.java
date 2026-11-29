@@ -1,6 +1,7 @@
 package com.shiledattack.client.handler;
 
 import com.shiledattack.ShiledAttackMod;
+import com.shiledattack.combat.BowChargeProfiles;
 import com.shiledattack.combat.ChargeProfile;
 import com.shiledattack.combat.ChargeProfiles;
 import net.minecraft.resources.ResourceLocation;
@@ -27,5 +28,6 @@ public final class ChargeProfileSyncHandler {
     @SubscribeEvent
     public static void onLoggingOut(ClientPlayerNetworkEvent.LoggingOut event) {
         ChargeProfiles.acceptSynced(Map.of());
+        BowChargeProfiles.acceptSynced(Map.of());
     }
 }

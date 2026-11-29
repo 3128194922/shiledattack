@@ -8,6 +8,8 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.SwordItem;
+import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraftforge.event.entity.living.LivingDamageEvent;
 import net.minecraftforge.event.entity.player.AttackEntityEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
@@ -53,6 +55,8 @@ public final class ConeAttackHandler {
     public static void onAttackEntity(AttackEntityEvent event) {
         Player player = event.getEntity();
         if (player.level().isClientSide) return;
+        // 空手或非武器物品不登记锥形挥击，避免饰品攻击力把火把/方块也变成扇形攻击。
+        if (!WeaponEligibility.isHoldingWeapon(player)) return;
         // 双持副手追击由 DualWieldHandler 独立结算，不再扩散锥形与抖动
         if (com.shiledattack.dual.DualWieldState.isOffhandAttackInProgress()) return;
         if (!(event.getTarget() instanceof LivingEntity)) return;
@@ -111,6 +115,8 @@ public final class ConeAttackHandler {
         }
 
         if (!Config.coneAttackEnabled) return;
+        // 服务端结算时再次校验主手，防止换手/客户端伪造攻击包绕过登记。
+        if (!WeaponEligibility.isHoldingWeapon(player)) return;
 
         int extra = Config.coneMaxTargets - 1;
         if (extra <= 0) return;
@@ -124,6 +130,12 @@ public final class ConeAttackHandler {
 
         DamageSource source = player.damageSources().playerAttack(player);
         float multiplier = (float) Config.coneDamageMultiplier;
+        // 剑类武器兼容横扫之刃：横扫已经命中的目标不再吃锥形第二段，
+        // 额外目标伤害随横扫倍率小幅提高，避免“有横扫反而更弱”。
+        boolean sword = player.getMainHandItem().getItem() instanceof SwordItem;
+        if (sword) {
+            multiplier *= 1.0F + EnchantmentHelper.getSweepingDamageRatio(player);
+        }
 
         sweeping = true;
         try {
@@ -131,6 +143,8 @@ public final class ConeAttackHandler {
             for (LivingEntity other : others) {
                 if (other == target) continue;
                 if (landed >= extra) break;
+                // 同 tick 已被原版横扫命中的目标跳过，避免一次挥击结算两遍。
+                if (other.hurtTime > 0) continue;
                 // 以主目标的最终伤害为基准并按倍率缩放，不重复计算附魔与暴击。
                 float damage = amount * multiplier;
                 if (damage > 0.0F) {

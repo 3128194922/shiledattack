@@ -177,6 +177,7 @@ public class ShieldAutoHandler {
     }
 
     private static LivingEntity coneTarget(Minecraft mc) {
+        if (!com.shiledattack.combat.WeaponEligibility.isHoldingWeapon(mc.player)) return null;
         ReachProfile reach = Config.coneProfile(mc.player);
         if (reach.isNone()) return null;
         return ConeTargets.nearest(mc.player.level(), mc.player, reach);

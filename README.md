@@ -1,6 +1,6 @@
 # Shield Auto Attack
 
-一个 Minecraft Forge 模组，提供盾牌自动收放、长按自动攻击、盾牌瞬时格挡、盾反、双手武器限制、穿草攻击与攻击不打断疾跑/游泳功能。本mod由AI编写。
+一个 Minecraft Forge 模组，提供盾牌自动收放、长按自动攻击、盾牌瞬时格挡、盾反、双手武器限制、穿草攻击、弓蓄力进度条与攻击不打断疾跑/游泳功能。本mod由AI编写。
 
 ## 参考MOD
 - [responsive-shields](https://github.com/Revvilo/responsive-shields/tree/1.18.x-1.20.4?tab=License-1-ov-file)：盾牌举起延迟 Mixin 实现参考
@@ -262,7 +262,7 @@ data/shiledattack/tags/items/can_hands_use.json
 
 ### 8.5 双持武器
 
-主手物品带有 `shiledattack:dual_wield` 标签时，一次左键攻击会在命中后追加一次副手攻击：先结算主手武器的伤害，再以副手武器重放一次原版攻击，因此**两次伤害分别来自主手与副手武器**，附魔、暴击、击退、耐久消耗与音效都与原版一致。
+主手物品带有 `shiledattack:dual_wield` 标签时，一次左键攻击会在命中后追加一次副手攻击：先结算主手武器的伤害，再在服务端瞬态交换主副手，以副手武器重放一次原版攻击。**两次伤害分别来自主手与副手武器**；副手武器在这次攻击中就是真正的“当前主手”，因此物品回调、属性、附魔、暴击、击退、耐久消耗、音效以及命中后处理（例如 `caverns_and_chasms:silver_sword` 的额外魔法伤害）都会正常触发。
 
 **触发条件：**
 
@@ -280,7 +280,7 @@ data/shiledattack/tags/items/can_hands_use.json
 - 副手一击不重复结算锥形扩散与屏幕抖动，避免一次左键抖动两次
 - 蓄力攻击同样会追加副手一击
 - 副手武器在攻击中被打碎时，碎裂动画与音效落在副手而非主手
-- 双持不会移动或交换主副手物品，两件武器始终留在各自槽位
+- 副手一击期间会真实交换主副手物品，攻击结束后立即换回；玩家的最终背包状态仍是主手武器在主手、副手武器在副手
 
 Tag 文件位置：`data/shiledattack/tags/items/dual_wield.json`
 
@@ -324,12 +324,17 @@ data/shiledattack/tags/items/cannot_equip_offhand.json
 一次挥击除了命中准星目标外，还会命中前方锥形范围内的其他生物，最多 `coneMaxTargets` 个（含主目标）。
 
 - 锥体跟随视线：抬头能打到头顶，低头能打到脚下
+- 只有主手物品自身提供攻击力（武器/工具）时才启用锥形；空手、方块、火把，
+  以及仅靠饰品/套装抬高总攻击力的物品都不会触发
 - 前向距离直接取玩家的**实体交互距离**（Forge `entity_reach` 属性，创造模式含 +3），上限 6 格
 - 水平 / 垂直半角独立配置，垂直默认更窄
 - 额外目标按距离由近到远结算，伤害为 `主目标最终伤害 × coneDamageMultiplier`
+- 剑类武器兼容横扫之刃：已被原版横扫命中的目标不会重复吃锥形伤害，
+  额外目标伤害随横扫倍率提高
 - 长按攻击时，若准星没有指向任何实体，会在锥形范围内自动索敌最近目标
 - 准星指向方块时不触发锥形索敌，避免打断挖掘
 - 准星处绘制锥形范围指示器：两侧括号落在锥体边缘，渐变条表示蓄力进度（攻击间隔仍由原版准星指示条显示）
+- 带攻击力的长按右键武器（没有 `bow_profiles` 配置时）也会用物品自身使用时长显示同一套蓄力指示器
 
 ### 10. 攻击屏幕抖动
 
@@ -496,6 +501,48 @@ ServerEvents.tags('item', event => {
   ]
 }
 ```
+
+### 13. 弓蓄力进度条
+
+拉弓时在准星两侧显示与蓄力武器共用的进度条，并复用锥形指示器的左右括号作为外框，
+满弓时播放一次
+`minecraft:ui.button.click`。该功能完全由数据包配置驱动，不在代码里写死物品列表。
+
+进度使用 `getTicksUsingItem()` 的**有效 tick**，不是弓的 `getUseDuration()`（原版返回
+`72000`）。每件物品的满弓阈值单独配置：
+
+```text
+进度 = min(1, 有效 tick / full_draw_ticks)
+```
+
+数据包路径为 `data/<物品命名空间>/bow_profiles/<物品路径>.json`，例如：
+
+```text
+data/tide/bow_profiles/starlight_bow.json
+```
+
+```json
+{
+  "full_draw_ticks": 20
+}
+```
+
+`full_draw_ticks` 是满弓所需的有效 tick。拉弓速度属性会加速有效 tick 的累计，
+因此不需要在这里重复乘速度倍率。没有配置文件的物品不会显示弓进度条，也不会播放满弓提示音。
+服务端会在登录和 `/reload` 后把解析结果同步给客户端 HUD。
+
+内置默认值（均为 `20`）：
+
+- `minecraft:bow`
+- `tide:starlight_bow`
+- `alexsmobsdelight:banana_bow`
+- `ec_ad:rib_bow`
+- `ec_ad:sculk_bow`
+- `royalvariations:royal_bow`
+- `hedges_bestiary:endgelic_judgement`
+- `cataclysm:cursed_bow`
+
+`species:crankbow` 是持续连射式武器，不存在“拉满释放”状态，未加入默认配置。
 
 ## 配置
 

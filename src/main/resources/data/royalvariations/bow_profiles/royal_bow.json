@@ -1,0 +1,4 @@
+{
+  "_comment": "Royal Variations RoyalBowItem inherits vanilla BowItem draw timing",
+  "full_draw_ticks": 20
+}
