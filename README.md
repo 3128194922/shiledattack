@@ -328,9 +328,9 @@ data/shiledattack/tags/items/cannot_equip_offhand.json
   以及仅靠饰品/套装抬高总攻击力的物品都不会触发
 - 前向距离直接取玩家的**实体交互距离**（Forge `entity_reach` 属性，创造模式含 +3），上限 6 格
 - 水平 / 垂直半角独立配置，垂直默认更窄
-- 额外目标按距离由近到远结算，伤害为 `主目标最终伤害 × coneDamageMultiplier`
-- 剑类武器兼容横扫之刃：已被原版横扫命中的目标不会重复吃锥形伤害，
-  额外目标伤害随横扫倍率提高
+- 额外目标按距离由近到远结算，伤害为 `主目标最终伤害 × coneDamageMultiplier`（默认 0.4）
+- 剑类武器兼容横扫之刃：每级让该倍率 +0.1（I / II / III → 0.5 / 0.6 / 0.7）；
+  同一目标不会吃两份完整伤害，后结算的原版横扫通常只补差额
 - 长按攻击时，若准星没有指向任何实体，会在锥形范围内自动索敌最近目标
 - 准星指向方块时不触发锥形索敌，避免打断挖掘
 - 准星处绘制锥形范围指示器：两侧括号落在锥体边缘，渐变条表示蓄力进度（攻击间隔仍由原版准星指示条显示）
@@ -567,7 +567,7 @@ data/tide/bow_profiles/starlight_bow.json
 | `coneHorizontalAngle` | double | `35.0` | 锥体水平半角（度） |
 | `coneVerticalAngle` | double | `30.0` | 锥体垂直半角（度） |
 | `coneMaxTargets` | int | `3` | 单次挥击最多命中数（含主目标） |
-| `coneDamageMultiplier` | double | `0.6` | 锥形额外目标伤害倍率 |
+| `coneDamageMultiplier` | double | `0.4` | 锥形额外目标伤害倍率（剑类每级横扫之刃 +0.1） |
 | `attackShakeEnabled` | boolean | `true` | 攻击命中时是否抖动屏幕 |
 | `attackShakeDegrees` | double | `1.6` | 抖动幅度（度，近距离） |
 | `attackShakeTicks` | int | `5` | 抖动持续 tick 数 |

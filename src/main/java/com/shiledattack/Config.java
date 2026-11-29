@@ -87,8 +87,9 @@ public class Config {
             .defineInRange("coneMaxTargets", 3, 1, 10);
 
     public static final ForgeConfigSpec.DoubleValue CONE_DAMAGE_MULTIPLIER = BUILDER
-            .comment("Damage multiplier for the extra cone targets (1.0 = same as the aimed target)")
-            .defineInRange("coneDamageMultiplier", 0.6, 0.0, 1.0);
+            .comment("Damage multiplier for the extra cone targets (1.0 = same as the aimed target)",
+                    "Swords add +0.1 per Sweeping Edge level (0.4 -> 0.5 / 0.6 / 0.7)")
+            .defineInRange("coneDamageMultiplier", 0.4, 0.0, 1.0);
 
     // --- Attack camera shake (攻击屏幕抖动) ---
 

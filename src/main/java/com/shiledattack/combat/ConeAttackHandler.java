@@ -10,6 +10,7 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.SwordItem;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
+import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraftforge.event.entity.living.LivingDamageEvent;
 import net.minecraftforge.event.entity.player.AttackEntityEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
@@ -34,6 +35,9 @@ import java.util.UUID;
  */
 @Mod.EventBusSubscriber(modid = ShiledAttackMod.MODID)
 public final class ConeAttackHandler {
+
+    /** 横扫之刃每级给锥形额外目标增加的伤害倍率（绝对值）。 */
+    private static final float SWEEPING_CONE_BONUS_PER_LEVEL = 0.1F;
 
     /** UUID -> 本 tick 的挥击记录。 */
     private static final Map<UUID, Pending> PENDING = new HashMap<>();
@@ -130,11 +134,12 @@ public final class ConeAttackHandler {
 
         DamageSource source = player.damageSources().playerAttack(player);
         float multiplier = (float) Config.coneDamageMultiplier;
-        // 剑类武器兼容横扫之刃：横扫已经命中的目标不再吃锥形第二段，
-        // 额外目标伤害随横扫倍率小幅提高，避免“有横扫反而更弱”。
+        // 剑类武器兼容横扫之刃：每级让锥形额外目标倍率 +0.1，
+        // 与横扫自身的 1 + 倍率×攻击力 解耦，数值更好预期。
         boolean sword = player.getMainHandItem().getItem() instanceof SwordItem;
         if (sword) {
-            multiplier *= 1.0F + EnchantmentHelper.getSweepingDamageRatio(player);
+            int sweepingLevel = EnchantmentHelper.getEnchantmentLevel(Enchantments.SWEEPING_EDGE, player);
+            multiplier += SWEEPING_CONE_BONUS_PER_LEVEL * sweepingLevel;
         }
 
         sweeping = true;
