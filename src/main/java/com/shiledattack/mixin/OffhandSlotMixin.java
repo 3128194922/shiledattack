@@ -22,7 +22,7 @@ public abstract class OffhandSlotMixin {
     @Inject(method = "mayPlace", at = @At("HEAD"), cancellable = true)
     private void shiledattack$blockOffhandPlacement(ItemStack stack, CallbackInfoReturnable<Boolean> cir) {
         Slot slot = (Slot) (Object) this;
-        if (slot.container instanceof Inventory && slot.index == Inventory.SLOT_OFFHAND
+        if (slot.container instanceof Inventory && slot.getContainerSlot() == Inventory.SLOT_OFFHAND
                 && OffhandRestrictions.isBlocked(stack)) {
             cir.setReturnValue(false);
         }
