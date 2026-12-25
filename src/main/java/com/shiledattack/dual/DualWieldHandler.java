@@ -7,6 +7,7 @@ import com.shiledattack.mixin.LivingEntityTickerAccess;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
@@ -41,6 +42,7 @@ import java.util.UUID;
  *
  * <p>副手追击期间：</p>
  * <ul>
+ *   <li>真实交换主副手物品，让物品回调、属性与命中后处理都看到副手武器；</li>
  *   <li>临时移除主手武器的属性修饰符、挂上副手武器的，保证伤害来自副手；</li>
  *   <li>沿用主手那一击的攻击冷却比例，既不因延迟而衰减，也不给连点白送伤害；</li>
  *   <li>结束后恢复冷却计时，让双持挥击不会额外拖慢攻击节奏；</li>
@@ -203,9 +205,16 @@ public final class DualWieldHandler {
         AttributeMap attributes = player.getAttributes();
         LivingEntityTickerAccess ticker = (LivingEntityTickerAccess) (Object) player;
         int savedTicker = ticker.shiledattack$getAttackStrengthTicker();
+        boolean swapped = false;
 
-        DualWieldState.begin(player, off, strengthScale);
+        DualWieldState.begin(strengthScale);
         try {
+            // 真正把副手武器放进主手槽。只伪装 getMainHandItem 无法覆盖物品回调、
+            // EnchantmentHelper 的后处理以及其它模组直接检查槽位的路径。
+            player.setItemInHand(InteractionHand.MAIN_HAND, off);
+            player.setItemInHand(InteractionHand.OFF_HAND, main);
+            swapped = true;
+
             // 主副手武器共用同一组属性修饰符 UUID，必须先摘主手再挂副手
             attributes.removeAttributeModifiers(mainMods);
             attributes.addTransientAttributeModifiers(offMods);
@@ -220,9 +229,20 @@ public final class DualWieldHandler {
             if (!landed) {
                 // 兜底：部分模组会在 AttackEntityEvent 里取消攻击，或由物品自行处理点击，
                 // 导致原版攻击管线没有真正掉血。这里用副手武器属性直接补一次伤害。
-                applyFallbackDamage(player, target, off, strengthScale);
+                if (applyFallbackDamage(player, target, off, strengthScale)) {
+                    // 兜底 hurt 不经过 Player#attack 的尾部，手动补上物品命中后处理，
+                    // 例如 caverns_and_chasms 的银剑额外魔法伤害。
+                    EnchantmentHelper.doPostDamageEffects(player, target);
+                }
             }
         } finally {
+            if (swapped) {
+                // 副手武器可能已经掉耐久或碎裂，先取攻击后的主手槽内容，
+                // 再把它放回副手，最后把原主手武器恢复原位。
+                ItemStack attackedWeapon = player.getMainHandItem();
+                player.setItemInHand(InteractionHand.OFF_HAND, attackedWeapon);
+                player.setItemInHand(InteractionHand.MAIN_HAND, main);
+            }
             attributes.removeAttributeModifiers(offMods);
             attributes.addTransientAttributeModifiers(mainMods);
             DualWieldState.end();
@@ -240,18 +260,18 @@ public final class DualWieldHandler {
      * <p>公式与原版 {@code Player#attack} 保持一致：攻击力 × 冷却倍率 + 附魔加成。
      * 调用时主手属性仍被替换为副手，因此读到的攻击力就是副手武器的。</p>
      */
-    private static void applyFallbackDamage(ServerPlayer player, LivingEntity target,
-                                            ItemStack off, float strengthScale) {
-        if (!target.isAlive() || target.isDeadOrDying()) return;
+    private static boolean applyFallbackDamage(ServerPlayer player, LivingEntity target,
+                                               ItemStack off, float strengthScale) {
+        if (!target.isAlive() || target.isDeadOrDying()) return false;
 
         float scale = Mth.clamp(strengthScale, 0.0F, 1.0F);
         float damage = (float) player.getAttributeValue(Attributes.ATTACK_DAMAGE);
         damage *= 0.2F + scale * scale * 0.8F;
         damage += EnchantmentHelper.getDamageBonus(off, target.getMobType()) * scale;
-        if (damage <= 0.0F) return;
+        if (damage <= 0.0F) return false;
 
         target.invulnerableTime = 0;
-        target.hurt(player.damageSources().playerAttack(player), damage);
+        return target.hurt(player.damageSources().playerAttack(player), damage);
     }
 
     @SubscribeEvent
